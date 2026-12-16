@@ -173,7 +173,7 @@
   "mixer.all": "All",
   "mixer.muted": "Muted",
   "mixer.close": "Close",
-  "mixer.hint": "Applied inside each service. Windows sees Nexus as a single app.",
+  "mixer.hint": "Ctrl + scroll over an icon adjusts its volume. Applied inside each service: Windows sees Nexus as a single app.",
   "ctx.volumeLabel": "Volume — {value}",
   "ctx.more": "More",
   "sidebar.mixer": "Volume mixer",

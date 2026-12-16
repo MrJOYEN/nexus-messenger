@@ -157,14 +157,20 @@ function renderSidebar(services) {
       window.hub.serviceMenu(service.id);
     });
 
-    // Molette sur la tuile : on agit sur la chose elle-meme, sans ouvrir de
-    // panneau. Accelerateur seulement — le melangeur et le menu restent les
+    // Ctrl+molette sur la tuile : on agit sur la chose elle-meme, sans ouvrir
+    // de panneau. Accelerateur seulement — le melangeur et le menu restent les
     // chemins visibles.
+    //
+    // La molette seule doit faire defiler la liste : sa barre est masquee,
+    // c'est le seul moyen d'atteindre les services du bas. Quand elle reglait
+    // le volume, chaque tuile survolee en defilant baissait son service, et un
+    // balayage de pave tactile suffisait a le rendre muet (issue #28).
     el.addEventListener(
       'wheel',
       (event) => {
+        if (!event.ctrlKey) return;
         event.preventDefault();
-        adjustVolume(service.id, event.deltaY < 0 ? 5 : -5);
+        wheelVolume(service.id, event);
       },
       { passive: false }
     );
@@ -1671,6 +1677,45 @@ function adjustVolume(id, delta) {
   refreshVolumeTile(id);
   showVolumeGauge(item.el, next);
   pushVolume(id);
+}
+
+/* --- Ctrl+molette ---------------------------------------------------------- */
+
+// Un cran de souris vaut 100 px sous Windows ; un pave tactile parcourt la
+// meme distance en dizaines d'evenements de quelques pixels. Compter les
+// evenements faisait d'un simple balayage une coupure totale : on cumule la
+// distance, et chaque cran entier vaut un pas.
+const WHEEL_NOTCH_PX = 100;
+const WHEEL_STEP = 5;
+// deltaMode : 0 en pixels, 1 en lignes (trois par cran), 2 en pages.
+const WHEEL_UNIT_PX = [1, WHEEL_NOTCH_PX / 3, WHEEL_NOTCH_PX];
+// Au-dela, le reste appartient a un autre geste et ne compte plus.
+const WHEEL_IDLE_MS = 400;
+
+let wheelRest = { id: null, px: 0, at: 0 };
+
+function wheelVolume(id, event) {
+  const px = event.deltaY * (WHEEL_UNIT_PX[event.deltaMode] ?? 1);
+  const now = performance.now();
+
+  // Autre tuile, pause ou demi-tour : on repart de zero.
+  if (
+    wheelRest.id !== id ||
+    now - wheelRest.at > WHEEL_IDLE_MS ||
+    Math.sign(px) !== Math.sign(wheelRest.px)
+  ) {
+    wheelRest = { id, px: 0, at: now };
+  }
+
+  wheelRest.px += px;
+  wheelRest.at = now;
+
+  const notches = Math.trunc(wheelRest.px / WHEEL_NOTCH_PX);
+  if (!notches) return;
+
+  wheelRest.px -= notches * WHEEL_NOTCH_PX;
+  // Vers le haut (deltaY negatif), le volume monte.
+  adjustVolume(id, -notches * WHEEL_STEP);
 }
 
 /* --- Repere fugace --------------------------------------------------------- */

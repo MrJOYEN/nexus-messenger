@@ -173,7 +173,7 @@
   "mixer.all": "Todos",
   "mixer.muted": "Silenciado",
   "mixer.close": "Cerrar",
-  "mixer.hint": "Se aplica dentro de cada servicio. Windows solo ve una aplicación.",
+  "mixer.hint": "Ctrl + rueda sobre un icono ajusta su volumen. Se aplica dentro de cada servicio: Windows solo ve una aplicación.",
   "ctx.volumeLabel": "Volumen — {value}",
   "ctx.more": "Más",
   "sidebar.mixer": "Mezclador de volumen",

@@ -173,7 +173,7 @@
   "mixer.all": "Tous",
   "mixer.muted": "Coupé",
   "mixer.close": "Fermer",
-  "mixer.hint": "Appliqué dans chaque service. Windows ne voit qu’une seule application.",
+  "mixer.hint": "Ctrl + molette sur une icône règle son volume. Appliqué dans chaque service : Windows ne voit qu’une seule application.",
   "ctx.volumeLabel": "Volume — {value}",
   "ctx.more": "Plus",
   "sidebar.mixer": "Mélangeur de volume",

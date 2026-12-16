@@ -102,7 +102,8 @@ const store = new Store({
     // Ne pas deranger global : until 0 = inactif, -1 = jusqu'a desactivation,
     // sinon timestamp ms. choice = option cochee dans les menus (voir dnd.js).
     dnd: { until: 0, choice: 'off' },
-    // id -> 0..100 : volume par service. Absent = 100, aucun gain applique.
+    // id -> 0..100 : volume par service. Absent = 100 : le patch est pose quand
+    // meme, avec un gain de 1 (voir audio.js).
     volumes: {},
     // Volume general, applique par-dessus celui de chaque service.
     masterVolume: 100,
