@@ -15,6 +15,12 @@
  * Le code rendu est reinjectable : chaque appel remet seulement le niveau, les
  * enveloppes ne sont posees qu'une fois.
  *
+ * Les enveloppes sont posees a chaque chargement, y compris a 100 % : elles
+ * doivent donc rester invisibles a la page. Toute difference avec le
+ * comportement natif (une exception en plus ou en moins, une autre valeur de
+ * retour) se paie dans des sites qui n'ont rien demande — l'issue #28 en est
+ * partie.
+ *
  * @param {number} level Gain de 0 a 1.
  * @returns {string} Expression a evaluer dans le monde principal de la page.
  */
@@ -36,8 +42,13 @@ const volumePatch = (level) => `(() => {
         return '__nexusWanted' in this ? this.__nexusWanted : desc.get.call(this);
       },
       set(value) {
-        this.__nexusWanted = value;
-        desc.set.call(this, value * window.__nexusVolume);
+        const wanted = Number(value);
+        // Hors de [0, 1], Chromium leve une erreur. Une fois echelonnee, la
+        // valeur y rentrerait et l'erreur disparaitrait : on laisse le setter
+        // d'origine la lever, sur la valeur de la page.
+        if (!(wanted >= 0 && wanted <= 1)) return desc.set.call(this, value);
+        this.__nexusWanted = wanted;
+        desc.set.call(this, wanted * window.__nexusVolume);
       },
     });
 
@@ -64,6 +75,12 @@ const volumePatch = (level) => `(() => {
 
   if (typeof AudioNode !== 'undefined' && !window.__nexusAudioPatched) {
     const connect = AudioNode.prototype.connect;
+    const disconnect = AudioNode.prototype.disconnect;
+
+    // Le volume regle ce qu'on entend. Un OfflineAudioContext ne sort sur
+    // aucun haut-parleur : il rend dans un tampon que la page exploite
+    // (export, forme d'onde), et l'attenuer fausserait ses donnees.
+    const audible = (ctx) => typeof AudioContext !== 'undefined' && ctx instanceof AudioContext;
 
     // On enveloppe connect() plutot que le constructeur d'AudioContext : un
     // contexte cree avant l'injection est ainsi couvert des sa connexion
@@ -71,7 +88,7 @@ const volumePatch = (level) => `(() => {
     AudioNode.prototype.connect = function (destination, ...rest) {
       const ctx = this.context;
 
-      if (ctx && destination === ctx.destination) {
+      if (audible(ctx) && destination === ctx.destination) {
         if (!ctx.__nexusGain) {
           const gain = ctx.createGain();
           connect.call(gain, ctx.destination); // connect d'origine : pas de recursion
@@ -79,10 +96,32 @@ const volumePatch = (level) => `(() => {
           window.__nexusGains.push(gain);
         }
         ctx.__nexusGain.gain.value = window.__nexusVolume;
-        return connect.call(this, ctx.__nexusGain, ...rest);
+        connect.call(this, ctx.__nexusGain, ...rest);
+        // Le natif rend la destination : la page peut chainer dessus ou lire
+        // ses proprietes (maxChannelCount), que notre gain n'a pas.
+        return destination;
       }
 
       return connect.call(this, destination, ...rest);
+    };
+
+    // Le pendant de connect() : la page croit son noeud branche sur la
+    // destination alors qu'il l'est sur notre gain. Sans ce detour,
+    // disconnect(ctx.destination) levait InvalidAccessError la ou un
+    // navigateur ne dit rien, et un lecteur qui se nettoie ainsi cassait.
+    AudioNode.prototype.disconnect = function (destination, ...rest) {
+      const ctx = this.context;
+
+      if (ctx && ctx.__nexusGain && destination === ctx.destination) {
+        try {
+          return disconnect.call(this, ctx.__nexusGain, ...rest);
+        } catch {
+          // Branche avant l'injection : directement sur la destination. Le
+          // natif tranche, erreur comprise s'il n'y a rien a debrancher.
+        }
+      }
+
+      return disconnect.call(this, destination, ...rest);
     };
 
     window.__nexusAudioPatched = true;

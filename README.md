@@ -39,8 +39,8 @@ Discord accounts and anything else. They never sign each other out.
 - Native Windows notifications, with per-service mute (sound included)
 - Do not disturb: silence everything for 30 minutes, 1 hour, until tomorrow
   morning or until you turn it off — unread badges keep counting
-- A volume level per service, with a mixer panel and a master level. Scroll over
-  an icon to adjust it; the sidebar shows which services are turned down
+- A volume level per service, with a mixer panel and a master level. Ctrl + scroll
+  over an icon to adjust it; the sidebar shows which services are turned down
 - Unread badges in the sidebar, on the taskbar icon and on the tray icon
 - A catalogue of popular services with their real logos, plus any custom URL
 - Split view: two services side by side or stacked, with a draggable divider

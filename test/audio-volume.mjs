@@ -115,11 +115,63 @@ check('un GainNode est interpose avant la destination', gainValue === 0.5, Strin
 const rerouted = await evalJs(`(() => {
   const ctx = window.__nexusTestCtx;
   const osc = ctx.createOscillator();
-  // connect() doit rendre le gain, pas la destination : c est la preuve que le
-  // signal ne court-circuite pas notre noeud.
-  return osc.connect(ctx.destination) === ctx.__nexusGain;
+  osc.connect(ctx.destination);
+  // disconnect(noeud) leve si le noeud n est pas branche dessus : passer sans
+  // erreur prouve que le signal entre bien dans notre gain.
+  osc.disconnect(ctx.__nexusGain);
+  return true;
 })()`);
-check('le signal passe par le gain, pas par la destination', rerouted === true, String(rerouted));
+check('le signal passe par le gain, pas par la destination', rerouted === true, JSON.stringify(rerouted));
+
+// --- Le patch reste invisible a la page (issue #28) ---------------------------
+
+const returned = await evalJs(`(() => {
+  const ctx = window.__nexusTestCtx;
+  const osc = ctx.createOscillator();
+  const result = osc.connect(ctx.destination);
+  osc.disconnect();
+  return result === ctx.destination;
+})()`);
+check('connect() rend la destination, comme le natif', returned === true, JSON.stringify(returned));
+
+const unplugged = await evalJs(`(() => {
+  const ctx = window.__nexusTestCtx;
+  const osc = ctx.createOscillator();
+  osc.connect(ctx.destination);
+  osc.disconnect(ctx.destination);
+  // Vraiment debranche : le gain ne le connait plus.
+  try { osc.disconnect(ctx.__nexusGain); return 'encore branche'; } catch { return true; }
+})()`);
+check('disconnect(ctx.destination) debranche sans lever', unplugged === true, JSON.stringify(unplugged));
+
+const notConnected = await evalJs(`(() => {
+  const ctx = window.__nexusTestCtx;
+  const osc = ctx.createOscillator();
+  try { osc.disconnect(ctx.destination); return 'pas d erreur'; } catch (err) { return err.name; }
+})()`);
+check('debrancher un noeud jamais branche leve comme le natif', notConnected === 'InvalidAccessError', String(notConnected));
+
+const offline = await evalJs(`(async () => {
+  const ctx = new OfflineAudioContext(1, 256, 44100);
+  const src = ctx.createConstantSource();
+  src.connect(ctx.destination);
+  src.start();
+  const buffer = await ctx.startRendering();
+  return { gain: Boolean(ctx.__nexusGain), sample: buffer.getChannelData(0)[128] };
+})()`);
+check('un OfflineAudioContext garde ses valeurs', offline && offline.gain === false && offline.sample === 1, JSON.stringify(offline));
+
+const outOfRange = await evalJs(`(() => {
+  const el = new Audio();
+  el.volume = 0.6;
+  const errors = [];
+  for (const bad of [1.5, -0.1, NaN]) {
+    try { el.volume = bad; errors.push('aucune'); } catch (err) { errors.push(err.name); }
+  }
+  return errors.join() + ' | ' + el.volume;
+})()`);
+check('une valeur hors bornes leve comme le natif, sans toucher au reglage',
+  outOfRange === 'IndexSizeError,IndexSizeError,TypeError | 0.6', String(outOfRange));
 
 // --- Reinjection : le niveau change, les enveloppes restent ------------------
 

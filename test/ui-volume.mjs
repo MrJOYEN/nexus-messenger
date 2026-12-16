@@ -82,11 +82,18 @@ check('infobulle distincte pour la coupure', Boolean(tOff) && tOff !== t25 && !t
 // --- molette -----------------------------------------------------------------
 await ev(`window.hub.setVolume("${ID}", 50)`);
 await sleep(350);
-await ev(`${TILE}.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }))`);
+// Sans Ctrl, la molette appartient au defilement de la liste (issue #28).
+const notCaught = await ev(`${TILE}.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }))`);
+await sleep(150);
+check('la molette seule laisse defiler la liste', notCaught === true);
+check('la molette seule ne touche pas au volume', (await ev(`items.get("${ID}").service.volume`)) === 50,
+  String(await ev(`items.get("${ID}").service.volume`)));
+
+await ev(`${TILE}.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }))`);
 await sleep(150);
 
 const tWheel = await ev(`${VOL}.title`);
-check('la molette monte le volume de 5', tWheel.includes('55'), tWheel);
+check('Ctrl+molette monte le volume de 5', tWheel.includes('55'), tWheel);
 check('le repere s affiche', (await ev(`${TILE}.classList.contains("tuning")`)) === true);
 check('le repere montre la valeur', (await ev(`${TILE}.querySelector(".vol-gauge-val").textContent`)) === '55');
 
@@ -107,9 +114,16 @@ const geo = JSON.parse(inside);
 check('le repere tient dans la sidebar, hors de la couche native', geo.ok,
   `bord droit ${geo.gauge}px, sidebar ${geo.strip}px`);
 
-await ev(`${TILE}.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }))`);
+// Pave tactile : un petit balayage, ce sont vingt evenements de quelques
+// pixels. 160 px font un cran et demi, donc un seul pas — chaque evenement en
+// valait un, et le service tombait a zero.
+await ev(`(() => {
+  for (let i = 0; i < 20; i++) {
+    ${TILE}.dispatchEvent(new WheelEvent("wheel", { deltaY: 8, ctrlKey: true, bubbles: true, cancelable: true }));
+  }
+})()`);
 await sleep(150);
-check('la molette redescend', (await ev(`${VOL}.title`)).includes('50'), await ev(`${VOL}.title`));
+check('un balayage de pave tactile vaut un cran, pas vingt', (await ev(`${VOL}.title`)).includes('50'), await ev(`${VOL}.title`));
 
 await sleep(1300);
 check('le repere disparait tout seul', (await ev(`${TILE}.classList.contains("tuning")`)) === false);
