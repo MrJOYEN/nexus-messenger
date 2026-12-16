@@ -1719,7 +1719,15 @@ async function showAbout() {
     icon: nativeImage.createFromPath(ICON_PATH),
   });
 
-  if (response === 1) clipboard.writeText(details);
+  if (response === 1) {
+    // Asynchrone depuis Electron 44 : un echec non attendu deviendrait une
+    // promesse rejetee que personne ne rattrape.
+    try {
+      await clipboard.writeText(details);
+    } catch (err) {
+      log('about', `copie impossible (${err.message})`);
+    }
+  }
   if (response === 2) shell.openExternal(REPO_URL);
 }
 
